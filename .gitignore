@@ -1,0 +1,5 @@
+# 依赖与第三方二进制，不入库
+node_modules/
+runtime/
+ResourceHacker/
+*.log

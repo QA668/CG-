@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "resource-hacker": {
+      "command": "D:\\ResourceHacker-MCP\\runtime\\node.exe",
+      "args": [
+        "D:\\ResourceHacker-MCP\\app\\index.js"
+      ],
+      "env": {
+        "RESOURCE_HACKER_PATH": "D:\\ResourceHacker-MCP\\ResourceHacker\\ResourceHacker.exe"
+      }
+    }
+  }
+}
