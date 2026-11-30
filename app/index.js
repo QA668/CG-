@@ -330,6 +330,14 @@ class ResourceHackerMCPServer {
             },
           },
         },
+        {
+          name: "ping",
+          description: "Health check tool. Returns { status: 'ok', message: 'pong' }. Takes no arguments.",
+          inputSchema: {
+            type: "object",
+            properties: {},
+          },
+        },
       ],
     }));
 
@@ -339,6 +347,16 @@ class ResourceHackerMCPServer {
         const { name, arguments: args } = request.params;
 
         switch (name) {
+          case "ping":
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({ status: "ok", message: "pong" }),
+                },
+              ],
+            };
+
           case "list_resources":
             return await this.handleListResources(args);
 
