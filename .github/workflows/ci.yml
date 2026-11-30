@@ -1,0 +1,50 @@
+name: CI Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  gate:
+    name: lint → build → test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Lint
+        run: npm --prefix app run lint
+
+      - name: Build
+        run: npm --prefix app run build
+
+      - name: Test
+        run: npm --prefix app run test
+
+  auto_merge:
+    name: Auto-merge PR
+    needs: gate
+    # 仅在 PR 事件且门禁全绿时触发；push 到 main 无需此作业
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Enable auto-merge (gated by branch protection)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr merge "${{ github.event.pull_request.number }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --auto --merge \
+            --subject "merge: PR #${{ github.event.pull_request.number }} (quality gate passed)"
