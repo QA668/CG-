@@ -1,7 +1,12 @@
 #!/usr/bin/env node
-// 冒烟测试：1) MCP 服务器 JSON-RPC 握手；2) 调用 ping 工具并严格断言返回
+// 冒烟测试：1) MCP 服务器 JSON-RPC 握手；2) 调用 ping 工具并严格断言返回；3) 调用 version 工具并断言版本号
 import { spawn } from "child_process";
 import assert from "node:assert";
+import { readFileSync } from "node:fs";
+
+const expectedVersion = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf-8")
+).version;
 
 const server = spawn(process.execPath, ["index.js"], {
   cwd: new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
@@ -11,10 +16,13 @@ const server = spawn(process.execPath, ["index.js"], {
 let stdoutBuf = "";
 let handshakeOk = false;
 let pingResult = null;
+let versionResult = null;
 
 const timeout = setTimeout(() => {
   server.kill();
-  console.error(handshakeOk ? "失败：10 秒内未收到 ping 响应" : "失败：10 秒内未收到 initialize 响应");
+  if (!handshakeOk) console.error("失败：10 秒内未收到 initialize 响应");
+  else if (!pingResult) console.error("失败：10 秒内未收到 ping 响应");
+  else console.error("失败：10 秒内未收到 version 响应");
   process.exit(1);
 }, 10000);
 
@@ -50,6 +58,16 @@ server.stdout.on("data", (chunk) => {
     }
     if (msg.id === 2 && msg.result) {
       pingResult = msg.result;
+      // ping 通过：随后调用 version 工具
+      send({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "version", arguments: {} },
+      });
+    }
+    if (msg.id === 3 && msg.result) {
+      versionResult = msg.result;
     }
   }
 });
@@ -74,7 +92,7 @@ send({
 });
 
 const poll = setInterval(() => {
-  if (pingResult) {
+  if (pingResult && versionResult) {
     clearInterval(poll);
     server.kill();
     clearTimeout(timeout);
@@ -86,7 +104,15 @@ const poll = setInterval(() => {
     assert.strictEqual(parsed.status, "ok", "status 应严格等于 'ok'");
     assert.strictEqual(parsed.message, "pong", "message 应严格等于 'pong'");
     console.log("ping 响应:", text);
-    console.log("冒烟测试通过：握手 + ping 工具调用");
+    // version 工具断言
+    assert.ok(Array.isArray(versionResult.content), "version 响应应包含 content 数组");
+    const vText = versionResult.content[0]?.text;
+    assert.ok(typeof vText === "string", "version 响应 content[0].text 应为字符串");
+    const vParsed = JSON.parse(vText);
+    assert.strictEqual(vParsed.version, expectedVersion,
+      `version 应严格等于 package.json 中的 ${expectedVersion}，实际 ${vParsed.version}`);
+    console.log("version 响应:", vText);
+    console.log("冒烟测试通过：握手 + ping + version 工具调用");
     process.exit(0);
   }
 }, 100);

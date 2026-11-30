@@ -17,6 +17,11 @@ const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+// Server version read once from package.json (single source of truth)
+const SERVER_VERSION = JSON.parse(
+  await fs.readFile(join(__dirname, "package.json"), "utf-8")
+).version;
+
 // Get ResourceHacker.exe path from environment variable or use default
 const RESOURCE_HACKER_PATH = process.env.RESOURCE_HACKER_PATH || "ResourceHacker.exe";
 
@@ -338,6 +343,14 @@ class ResourceHackerMCPServer {
             properties: {},
           },
         },
+        {
+          name: "version",
+          description: "Returns the current server version number. Takes no arguments.",
+          inputSchema: {
+            type: "object",
+            properties: {},
+          },
+        },
       ],
     }));
 
@@ -353,6 +366,16 @@ class ResourceHackerMCPServer {
                 {
                   type: "text",
                   text: JSON.stringify({ status: "ok", message: "pong" }),
+                },
+              ],
+            };
+
+          case "version":
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({ version: SERVER_VERSION }),
                 },
               ],
             };
